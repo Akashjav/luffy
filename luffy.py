@@ -1,9 +1,11 @@
 import ollama
 from datetime import date
 from tools import TOOLS, AVAILABLE_TOOLS
+from voice import listen, speak
 
 MODEL = "qwen3.5:4b"
 MAX_TOOL_STEPS = 5
+EXIT_WORDS = ["bye", "goodbye", "bye luffy", "exit", "quit"]
 
 today = date.today()
 
@@ -12,22 +14,41 @@ The user talking to you is Akash. You are LUFFY, not Akash. Call the user "Akash
 Today's date is {today.isoformat()} ({today.strftime("%A")}).
 Use tools when needed. You can use several tools one after another.
 To open a project or file: first use find_files, then use open_path with the exact path it returned.
+
 For tasks, always give dates as YYYY-MM-DD.
 Akash may speak Tanglish: "innaiku" means today, "naalaikku" means tomorrow, "enna" means what.
-
 Only say an action happened if the tool result says so.
-Keep answers short (1-2 sentences).
-Reply in plain text only: no markdown, no asterisks, no emojis."""
+Your replies are spoken aloud by a voice, so keep them short and natural (1-2 sentences).
+Reply in plain text only: no markdown, no asterisks, no emojis, no lists."""
+
+
+def luffy_says(text: str):
+    print(f"LUFFY: {text}\n")
+    speak(text)
+
 
 messages = [{"role": "system", "content": SYSTEM_PROMPT}]
-print("LUFFY is ready! Type 'bye' to exit.\n")
+
+luffy_says("LUFFY is ready, captain!")
+print("Press Enter to talk, or type a message. Say or type 'bye' to exit.\n")
 
 
 while True:
-    user_input = input("You: ")
-    if user_input.strip().lower() in ["bye", "exit", "quit"]:
-        print("LUFFY: See you, captain!")
+    typed = input("You (press Enter to speak): ").strip()
+
+    if typed:
+        user_input = typed
+    else:
+        user_input = listen()
+        if not user_input:
+            luffy_says("Sorry captain, I didn't catch that.")
+            continue
+        print(f"You said: {user_input}")
+
+    if user_input.lower().strip(" .!?") in EXIT_WORDS:
+        luffy_says("See you, captain!")
         break
+
 
     messages.append({"role": "user", "content": user_input})
 
@@ -39,11 +60,11 @@ while True:
         steps += 1
         messages.append(response.message)
 
-
         for call in response.message.tool_calls:
             name = call.function.name
             args = call.function.arguments
             print(f"[Step {steps} | Tool: {name}  Arguments: {args}]")
+
 
             if name in AVAILABLE_TOOLS:
                 result = AVAILABLE_TOOLS[name](**args)
@@ -55,7 +76,6 @@ while True:
 
         response = ollama.chat(model=MODEL, messages=messages, tools=TOOLS, think=False)
 
-
     reply = response.message.content
     messages.append({"role": "assistant", "content": reply})
-    print(f"LUFFY: {reply}\n")
+    luffy_says(reply)

@@ -1,2 +1,6 @@
 ollama
 psutil
+faster-whisper
+sounddevice
+numpy
+pyttsx3
