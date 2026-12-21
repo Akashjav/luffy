@@ -2,8 +2,10 @@ import os
 import sqlite3
 import subprocess
 import time
+import webbrowser
 from datetime import date, datetime, timedelta
 from pathlib import Path
+from urllib.parse import quote_plus
 import psutil
 
 # ================= ALLOWLIST =================
@@ -393,7 +395,63 @@ def complete_task(task_id: int) -> str:
     conn.close()
     return f"Marked task {task_id} as done: {row[0]}."
 
+# ================= TOOL 9: DATE AND TIME =================
+def get_datetime() -> str:
+    """
+    Get the current date, day of the week and time. Use this whenever Akash asks about the time, date or day.
+
+    Returns:
+        The current date and time.
+    """
+    now = datetime.now()
+    return now.strftime("It is %I:%M %p on %A, %d %B %Y.")
+
+
+# ================= TOOL 10: OPEN WEBSITE =================
+ALLOWED_SITES = {
+    "youtube": "https://www.youtube.com",
+    "google": "https://www.google.com",
+
+    "github": "https://github.com",
+    "linkedin": "https://www.linkedin.com",
+    "gmail": "https://mail.google.com",
+    "chatgpt": "https://chatgpt.com",
+}
+
+SEARCH_URLS = {
+    "youtube": "https://www.youtube.com/results?search_query=",
+    "google": "https://www.google.com/search?q=",
+}
+
+
+def open_website(site: str, search: str = "") -> str:
+    """
+    Open a website in the browser. Can also search on YouTube or Google.
+
+
+    Args:
+        site: The website to open. Must be one of: youtube, google, github, linkedin, gmail, chatgpt.
+        search: Optional search words. Only works with youtube or google. Leave empty to just open the site.
+
+    Returns:
+        A message saying whether the website was opened.
+    """
+    name = clean_name(site)
+    if name not in ALLOWED_SITES:
+        return f"'{site}' is not in the allowed websites list, so I did not open it."
+
+    if search.strip():
+        if name not in SEARCH_URLS:
+            return f"I can only search on youtube or google, not {site}."
+        url = SEARCH_URLS[name] + quote_plus(search.strip())
+        webbrowser.open(url)
+
+        return f"Searched {site} for '{search}'."
+
+    webbrowser.open(ALLOWED_SITES[name])
+    return f"Opened {site}."
+
 # ================= TOOL REGISTRY =================
 TOOLS = [get_system_info, open_app, close_app, find_files, open_path,
-         add_task, list_tasks, complete_task]
+         add_task, list_tasks, complete_task, get_datetime, open_website]
 AVAILABLE_TOOLS = {tool.__name__: tool for tool in TOOLS}
