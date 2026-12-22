@@ -22,17 +22,21 @@ def _add_cuda_dlls():
 
 _add_cuda_dlls()
 from faster_whisper import WhisperModel  # noqa: E402
+from piper import PiperVoice, SynthesisConfig  # noqa: E402
 
 # ================= SETTINGS =================
 SAMPLE_RATE = 16000
 CHUNK_SECONDS = 0.1
-SILENCE_TO_STOP = 0.8
+SILENCE_TO_STOP = 0.6
 MAX_SECONDS = 10
 WAIT_FOR_SPEECH = 5
 NOISE_MULTIPLIER = 3
 
 VOICE_INDEX = 0            # 0 = Microsoft David
 SPEECH_RATE = 175
+PIPER_VOICE = "en_US-ryan-medium"   # LUFFY's neural voice
+SPEECH_SPEED = 0.9                 # lower = faster and more energetic
+END_PADDING = 0.25                  # seconds of silence after each sentence (stops endings being cut)
 
 WAKE_VARIANTS = ["luffy", "luffi", "lufy", "lufi", "loofy", "luffie"]
 
@@ -68,7 +72,7 @@ def transcribe(model: WhisperModel, audio: np.ndarray) -> str:
     segments, _ = model.transcribe(
         audio,
         language="en",
-        beam_size=5,
+        beam_size=1,
         vad_filter=True,
         initial_prompt=INITIAL_PROMPT,
     )
@@ -101,6 +105,15 @@ else:
     _wake_model = WhisperModel("base.en", device="cpu", compute_type="int8")
 
 _threshold = calibrate()
+
+print("Loading LUFFY's voice (Piper)...")
+try:
+    _piper = PiperVoice.load(str(Path(__file__).parent / f"{PIPER_VOICE}.onnx"))
+    _piper_config = SynthesisConfig(length_scale=SPEECH_SPEED)
+    print(f"Neural voice ready: {PIPER_VOICE}")
+except Exception as error:
+    _piper = None
+    print(f"Neural voice failed ({error}). Using the Windows voice instead.")
 
 
 # ================= RECORDING =================
@@ -190,7 +203,8 @@ def wait_for_wake_word() -> str:
 
 
 # ================= MOUTH (text-to-speech) =================
-def speak(text: str):
+def _speak_windows(text: str):
+    """Old robotic Windows voice, kept as a backup."""
     engine = pyttsx3.init()
     voices = engine.getProperty("voices")
     engine.setProperty("voice", voices[VOICE_INDEX].id)
@@ -198,6 +212,21 @@ def speak(text: str):
     engine.say(text)
     engine.runAndWait()
     engine.stop()
+
+
+def speak(text: str):
+    if not text or not text.strip():
+        return
+    if _piper is None:
+        _speak_windows(text)
+        return
+
+    # Streaming: play each chunk (about one sentence) as soon as it is ready
+    for chunk in _piper.synthesize(text, syn_config=_piper_config):
+        audio = np.frombuffer(chunk.audio_int16_bytes, dtype=np.int16)
+        silence = np.zeros(int(chunk.sample_rate * END_PADDING), dtype=np.int16)
+        sd.play(np.concatenate([audio, silence]), chunk.sample_rate)
+        sd.wait()
 
 
 # ================= VOICE CONFIRMATION =================

@@ -12,6 +12,8 @@ MAX_TOOL_STEPS = 5
 EXIT_WORDS = ["bye", "goodbye", "bye luffy", "exit", "quit"]
 MODE = "wake"     # "wake" = say "Oi Luffy"  |  "keyboard" = press Enter or type
 KEEP_ALIVE = -1   # keep the LLM loaded the whole time LUFFY runs
+FAST_REPLIES = True   # speak simple tool results directly (skips the 2nd LLM call)
+FAST_REPLY_TOOLS = {"open_app", "open_website", "get_datetime", "get_system_info", "days_until"}
 REPLY_STYLE = "english"   # "match" = Tanglish reply when Akash uses Tanglish | "english" = always English
 
 REPLY_RULES = {
@@ -69,6 +71,8 @@ Examples of what Akash means:
 "Bored ah iruku, YouTube open panriya?" means "I'm bored, can you open YouTube?"
 {REPLY_RULES[REPLY_STYLE]}
 Only say an action happened if the tool result says so.
+For general questions, fun facts, jokes or explanations, just answer from your own knowledge. They are not about Akash unless he says "about me".
+When you say a date, say it in words, like "21 December", never like "2026-12-21".
 For live information (RAM, CPU, GPU, battery, storage, time, tasks), ALWAYS call the tool again. Never reuse numbers from earlier in the chat.
 Your replies are spoken aloud by a voice, so keep them short and natural (1-2 sentences).
 Reply in plain text only: no markdown, no asterisks, no emojis, no lists."""
@@ -167,6 +171,7 @@ while True:
         luffy_says("Sorry captain, I didn't catch that.")
         continue
     print(f"You said: {user_input}")
+    turn_start = time.perf_counter()
 
     words = user_input.lower().replace(",", " ").replace(".", " ").replace("!", " ").replace("?", " ").split()
     if words and words[-1] in EXIT_WORDS:
@@ -180,13 +185,16 @@ while True:
     memory_context = get_memory_context(user_input)
 
     response = chat(with_memories(messages, user_index, memory_context))
-    # ---------- AGENT LOOP ----------
+
+        # ---------- AGENT LOOP ----------
     steps = 0
+    fast_reply = None
     while response.message.tool_calls and steps < MAX_TOOL_STEPS:
         steps += 1
         messages.append(response.message)
+        calls = response.message.tool_calls
 
-        for call in response.message.tool_calls:
+        for call in calls:
             name = call.function.name
             args = call.function.arguments
             print(f"[Step {steps} | Tool: {name}  Arguments: {args}]")
@@ -202,7 +210,17 @@ while True:
 
             messages.append({"role": "tool", "content": result, "tool_name": name})
 
+        # FAST REPLY: one simple tool, first step, not blocked → speak the result directly
+        if (FAST_REPLIES and steps == 1 and len(calls) == 1
+                and calls[0].function.name in FAST_REPLY_TOOLS
+                and not result.startswith("BLOCKED")):
+            fast_reply = result
+            print("  [Fast reply: skipped the 2nd LLM call]")
+            break
+
         response = chat(with_memories(messages, user_index, memory_context))
-    reply = response.message.content
+
+    reply = fast_reply if fast_reply else response.message.content
     messages.append({"role": "assistant", "content": reply})
+    print(f"  [Total thinking {time.perf_counter() - turn_start:.1f}s]")
     luffy_says(reply)

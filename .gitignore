@@ -3,3 +3,5 @@ __pycache__/
 *.pyc
 luffy.db
 .env
+*.onnx
+*.onnx.json
