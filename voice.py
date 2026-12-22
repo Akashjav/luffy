@@ -38,9 +38,11 @@ WAKE_VARIANTS = ["luffy", "luffi", "lufy", "lufi", "loofy", "luffie"]
 
 INITIAL_PROMPT = (
     "Oi Luffy! Luffy assistant commands: open Chrome, close VS Code, open Notepad, "
-    "find my resume, find my project, RAM usage, CPU, GPU, battery, "
-    "storage, add a task, show my tasks, open YouTube, search Google. "
-    "AI terms: RAG, LLM, Gen AI, embeddings, Python, Ollama, Whisper."
+    "find my resume, RAM usage, CPU, GPU, battery, storage, add a task, show my tasks, "
+    "open YouTube, search Google. "
+    "Tanglish: Chrome open pannu, YouTube open pannu, innaiku enna tasks irukku, "
+    "naalaikku remind pannu, en laptop RAM usage enna, bored ah iruku, enna panra. "
+    "AI terms: RAG, LLM, Gen AI, Python, Ollama."
 )
 
 CHUNK_SIZE = int(CHUNK_SECONDS * SAMPLE_RATE)

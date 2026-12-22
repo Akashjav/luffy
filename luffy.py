@@ -12,6 +12,19 @@ MAX_TOOL_STEPS = 5
 EXIT_WORDS = ["bye", "goodbye", "bye luffy", "exit", "quit"]
 MODE = "wake"     # "wake" = say "Oi Luffy"  |  "keyboard" = press Enter or type
 KEEP_ALIVE = -1   # keep the LLM loaded the whole time LUFFY runs
+REPLY_STYLE = "english"   # "match" = Tanglish reply when Akash uses Tanglish | "english" = always English
+
+REPLY_RULES = {
+    "english": "Always reply in English.",
+    "match": """Reply in the same style Akash uses. If he speaks English, reply in English.
+If he speaks Tanglish, reply in simple, casual Tanglish (Tamil words in English letters, mixed with English).
+Tanglish reply style examples (copy the STYLE only, never copy these facts):
+"Seri captain, Chrome open panniten!"
+"Innaiku unakku rendu tasks irukku."
+"Battery 80 percent irukku, captain. Charging la illa."
+"Kavalai padadha captain, YouTube la One Piece song podren!"
+""",
+}
 
 # ===== LOAD ORDER MATTERS: put the LLM on the GPU FIRST =====
 print("Warming up LUFFY's brain (LLM gets the GPU first)...")
@@ -43,8 +56,20 @@ Relevant facts about Akash from long-term memory may be given to you automatical
 If they don't answer a personal question, you may use search_memory. If still nothing, say you don't know.
 
 For tasks, always give dates as YYYY-MM-DD.
-Akash may speak Tanglish: "innaiku" means today, "naalaikku" means tomorrow, "enna" means what.
+Akash often speaks Tanglish (Tamil words written in English letters). Tanglish glossary:
+innaiku = today, naalaikku = tomorrow, nethu = yesterday, enna = what, en = my,
+irukku = is there / have, pannu = do, panriya / panreya = can you do, open pannu = open,
+close pannu = close, sollu = tell, paaru = check, venum = want, vendam = don't want,
+evlo = how much, eppo = when, seri = okay, bored ah iruku = I am bored.
+Examples of what Akash means:
+"Chrome open pannu" means "Open Chrome".
+"Innaiku enna tasks irukku?" means "What are my tasks for today?"
+"En laptop RAM usage enna?" means "What is my RAM usage?"
+"Naalaikku assignment mudikkanum nu remind pannu" means "Add a task for tomorrow: finish the assignment".
+"Bored ah iruku, YouTube open panriya?" means "I'm bored, can you open YouTube?"
+{REPLY_RULES[REPLY_STYLE]}
 Only say an action happened if the tool result says so.
+For live information (RAM, CPU, GPU, battery, storage, time, tasks), ALWAYS call the tool again. Never reuse numbers from earlier in the chat.
 Your replies are spoken aloud by a voice, so keep them short and natural (1-2 sentences).
 Reply in plain text only: no markdown, no asterisks, no emojis, no lists."""
 
