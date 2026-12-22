@@ -7,6 +7,7 @@ from datetime import date, datetime, timedelta
 from pathlib import Path
 from urllib.parse import quote_plus
 import psutil
+from memory import add_memory, search_memories, all_memories, delete_memory
 
 # ================= ALLOWLIST =================
 ALLOWED_APPS = {
@@ -38,7 +39,13 @@ def is_running(process_name: str) -> bool:
     return False
 
 
+# ================= CONFIRMATION =================
+def typed_confirm(question: str) -> bool:
+    answer = input(f"[Safety check] {question} (yes/no): ")
+    return answer.strip().lower() in ["yes", "y"]
 
+
+confirm = typed_confirm   # luffy.py can swap this for a voice version
 # ================= SYSTEM CHECKS =================
 def check_cpu() -> str:
     return f"CPU usage is {psutil.cpu_percent(interval=1)}%."
@@ -158,9 +165,8 @@ def close_app(app_name: str) -> str:
         return f"{app_name} is not running right now."
 
 
-    confirm = input(f"[Safety check] Close {app_name}? Unsaved work may be lost. (yes/no): ")
-    if confirm.strip().lower() not in ["yes", "y"]:
-        return f"Akash chose NOT to close {app_name}. It is still open, exactly as he wanted."
+        if not confirm(f"Close {app_name}? Unsaved work may be lost."):
+         return f"Akash chose NOT to close {app_name}. It is still open, exactly as he wanted."
 
     subprocess.run(["taskkill", "/IM", process_name], capture_output=True)
     time.sleep(2)
@@ -451,7 +457,119 @@ def open_website(site: str, search: str = "") -> str:
     webbrowser.open(ALLOWED_SITES[name])
     return f"Opened {site}."
 
+# ================= MEMORY TOOLS =================
+DUPLICATE_SCORE = 0.92
+
+
+def remember_fact(fact: str) -> str:
+    """
+    Save an important fact about Akash to long-term memory, so LUFFY remembers it forever.
+    Use this when Akash says "remember that..." or shares personal info he wants kept.
+
+    Args:
+        fact: The fact as one full sentence about Akash, for example "Akash's favourite food is biryani."
+
+    Returns:
+        A message saying whether the fact was saved.
+    """
+    fact = fact.strip()
+    if len(fact) < 5:
+        return "The fact is too short, so nothing was saved."
+
+    similar = search_memories(fact, top_k=1, min_score=DUPLICATE_SCORE)
+    if similar:
+        return f"I already remember this: {similar[0][2]}"
+
+    memory_id = add_memory(fact)
+    return f"Saved memory {memory_id}: {fact}"
+
+
+def search_memory(question: str) -> str:
+    """
+    Search LUFFY's long-term memory for facts about Akash.
+    Use this for personal questions, like his birthday, likes, preferences or projects.
+
+    Args:
+        question: What to look for, for example "Akash's birthday".
+
+    Returns:
+        The relevant memories, or a message saying nothing was found.
+    """
+    results = search_memories(question)
+    if not results:
+        return "No relevant memories found. Do not guess. Tell Akash you don't know yet."
+    return "Relevant memories: " + " | ".join(f"[{mid}] {text}" for _, mid, text in results)
+
+
+def list_memories() -> str:
+    """
+    List everything LUFFY remembers about Akash, with memory numbers.
+    Use this when Akash asks "what do you know about me?" or before forgetting a memory.
+
+    Returns:
+        All saved memories with their numbers.
+    """
+    rows = all_memories()
+    if not rows:
+        return "I don't have any memories saved yet."
+    return "All memories: " + " | ".join(f"[{mid}] {text}" for mid, text in rows)
+
+
+def forget_memory(memory_id: int) -> str:
+    """
+    Permanently delete one memory by its number. Use list_memories first to find the number.
+
+    Args:
+        memory_id: The number of the memory to delete.
+
+    Returns:
+        A message saying whether the memory was deleted.
+    """
+    try:
+        memory_id = int(memory_id)
+    except (TypeError, ValueError):
+        return f"'{memory_id}' is not a valid memory number."
+
+    memories = dict(all_memories())
+    if memory_id not in memories:
+        return f"There is no memory with number {memory_id}."
+
+    if not confirm(f"Forget this memory: {memories[memory_id]}?"):
+        return "Akash chose NOT to delete it. The memory is kept."
+
+    delete_memory(memory_id)
+    return f"Forgot memory {memory_id}."
+
+
+# ================= TOOL 15: DAYS UNTIL =================
+def days_until(month: int, day: int) -> str:
+    """
+    Count exactly how many days are left until a date that repeats every year,
+    like a birthday or a festival. Always use this instead of calculating days yourself.
+
+    Args:
+        month: Month number, 1 to 12. For example June is 6.
+        day: Day of the month, 1 to 31.
+
+    Returns:
+        The exact number of days left and the date.
+    """
+    try:
+        month, day = int(month), int(day)
+        today = date.today()
+        target = date(today.year, month, day)
+        if target < today:
+            target = date(today.year + 1, month, day)
+    except (TypeError, ValueError):
+        return f"Day {day} of month {month} is not a valid date."
+
+    days = (target - today).days
+    if days == 0:
+        return "That date is today!"
+    return f"{days} days left until {target.strftime('%A, %d %B %Y')}."
+
 # ================= TOOL REGISTRY =================
 TOOLS = [get_system_info, open_app, close_app, find_files, open_path,
-         add_task, list_tasks, complete_task, get_datetime, open_website]
+         add_task, list_tasks, complete_task, get_datetime, open_website,
+         remember_fact, search_memory, list_memories, forget_memory, days_until]
 AVAILABLE_TOOLS = {tool.__name__: tool for tool in TOOLS}

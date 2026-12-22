@@ -1,11 +1,29 @@
-import ollama
+import time
 from datetime import date
+
+import ollama
+
+import tools
 from tools import TOOLS, AVAILABLE_TOOLS
-from voice import listen, speak
+from memory import search_memories
 
 MODEL = "qwen3.5:4b"
 MAX_TOOL_STEPS = 5
 EXIT_WORDS = ["bye", "goodbye", "bye luffy", "exit", "quit"]
+MODE = "wake"     # "wake" = say "Oi Luffy"  |  "keyboard" = press Enter or type
+KEEP_ALIVE = -1   # keep the LLM loaded the whole time LUFFY runs
+
+# ===== LOAD ORDER MATTERS: put the LLM on the GPU FIRST =====
+print("Warming up LUFFY's brain (LLM gets the GPU first)...")
+ollama.chat(model=MODEL, messages=[{"role": "user", "content": "hi"}], think=False,
+            keep_alive=KEEP_ALIVE)
+search_memories("warm up")
+
+# Now load Whisper. It uses the GPU memory that is left over.
+from voice import listen, speak, wait_for_wake_word, confirm_by_voice  # noqa: E402
+
+if MODE == "wake":
+    tools.confirm = confirm_by_voice   # use voice yes/no instead of typing
 
 today = date.today()
 
@@ -17,8 +35,12 @@ To open a project or file: first use find_files, then use open_path with the exa
 Only use a tool when the request really needs it. Never call extra tools that were not asked for.
 If Akash asks for an app or website that is not in your list, do NOT use a different one instead. Just tell him it is not available.
 Use get_datetime ONLY when Akash asks about the time, date or day.
+Never calculate dates or numbers yourself. For "how many days until...", use days_until.
 You cannot see the screen or browser, so never describe what is showing on it.
 For websites like YouTube or Google, use open_website, never open_path.
+When Akash says "remember that...", use remember_fact. Write the fact as a full sentence about Akash.
+Relevant facts about Akash from long-term memory may be given to you automatically. Use them when they help.
+If they don't answer a personal question, you may use search_memory. If still nothing, say you don't know.
 
 For tasks, always give dates as YYYY-MM-DD.
 Akash may speak Tanglish: "innaiku" means today, "naalaikku" means tomorrow, "enna" means what.
@@ -58,40 +80,81 @@ def is_grounded(tool_name: str, args: dict, user_text: str) -> bool:
     names_to_check = [value] + ALIASES.get(value, [])
     return any(name in said for name in names_to_check)
 
+# ================= RAG: AUTOMATIC MEMORY =================
+def get_memory_context(user_text: str) -> str:
+    """RETRIEVE: find memories related to what Akash just said."""
+    start = time.perf_counter()
+    results = search_memories(user_text)
+    print(f"  [Memory {time.perf_counter() - start:.1f}s]")
+    if not results:
+        return ""
+
+    for score, memory_id, text in results:
+        print(f"[Memory used: {text} ({score:.2f})]")
+
+    lines = "\n".join(f"- {text}" for _, _, text in results)
+    return ("Relevant facts about Akash from long-term memory "
+            "(use them only if they help answer):\n" + lines)
+
+
+def with_memories(msgs: list, user_index: int, memory_context: str) -> list:
+    """AUGMENT: add the memories just before Akash's latest message (for this question only)."""
+    if not memory_context:
+        return msgs
+    memory_message = {"role": "system", "content": memory_context}
+    return msgs[:user_index] + [memory_message] + msgs[user_index:]
+
+# ================= LLM CALL (with timer) =================
+def chat(msgs: list):
+    start = time.perf_counter()
+    response = ollama.chat(model=MODEL, messages=msgs, tools=TOOLS, think=False,
+                           options={"temperature": 0.3}, keep_alive=KEEP_ALIVE)
+    print(f"  [LLM {time.perf_counter() - start:.1f}s]")
+    return response
+
 def luffy_says(text: str):
     print(f"LUFFY: {text}\n")
     speak(text)
 
 
+
+def get_user_input() -> str:
+    if MODE == "keyboard":
+        typed = input("You (press Enter to speak): ").strip()
+        return typed if typed else listen()
+
+    command = wait_for_wake_word()
+    if command:
+        return command
+    luffy_says("Yes captain?")
+    return listen()
+
+
 messages = [{"role": "system", "content": SYSTEM_PROMPT}]
 
-luffy_says("LUFFY is ready, captain!")
-print("Press Enter to talk, or type a message. Say or type 'bye' to exit.\n")
 
+luffy_says("LUFFY is ready, captain!")
+print("Say 'oi Luffy' to wake me. Say 'bye' to exit.\n")
 
 while True:
-    typed = input("You (press Enter to speak): ").strip()
-
-    if typed:
-        user_input = typed
-    else:
-        user_input = listen()
-        if not user_input:
-            luffy_says("Sorry captain, I didn't catch that.")
-            continue
-        print(f"You said: {user_input}")
+    user_input = get_user_input()
+    if not user_input:
+        luffy_says("Sorry captain, I didn't catch that.")
+        continue
+    print(f"You said: {user_input}")
 
     words = user_input.lower().replace(",", " ").replace(".", " ").replace("!", " ").replace("?", " ").split()
     if words and words[-1] in EXIT_WORDS:
         luffy_says("See you, captain!")
+        ollama.chat(model=MODEL, messages=[], keep_alive=0)   # unload the LLM, free the GPU
         break
 
 
     messages.append({"role": "user", "content": user_input})
+    user_index = len(messages) - 1
+    memory_context = get_memory_context(user_input)
 
-    response = ollama.chat(model=MODEL, messages=messages, tools=TOOLS, think=False,
-                           options={"temperature": 0.3})
-
+    response = chat(with_memories(messages, user_index, memory_context))
     # ---------- AGENT LOOP ----------
     steps = 0
     while response.message.tool_calls and steps < MAX_TOOL_STEPS:
@@ -114,8 +177,7 @@ while True:
 
             messages.append({"role": "tool", "content": result, "tool_name": name})
 
-        response = ollama.chat(model=MODEL, messages=messages, tools=TOOLS, think=False,
-                               options={"temperature": 0.3})
+        response = chat(with_memories(messages, user_index, memory_context))
     reply = response.message.content
     messages.append({"role": "assistant", "content": reply})
     luffy_says(reply)

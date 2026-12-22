@@ -1,23 +1,43 @@
+import os
+import sys
+import time
 from collections import deque
+from pathlib import Path
 
 import numpy as np
 import pyttsx3
 import sounddevice as sd
-from faster_whisper import WhisperModel
+
+
+# ================= GPU SETUP (must run before importing faster_whisper) =================
+def _add_cuda_dlls():
+    """Tell Windows where the NVIDIA libraries (installed with pip) are."""
+    nvidia_dir = Path(sys.prefix) / "Lib" / "site-packages" / "nvidia"
+    for library in ["cublas", "cudnn"]:
+        bin_dir = nvidia_dir / library / "bin"
+        if bin_dir.exists():
+            os.add_dll_directory(str(bin_dir))
+            os.environ["PATH"] = str(bin_dir) + os.pathsep + os.environ["PATH"]
+
+
+_add_cuda_dlls()
+from faster_whisper import WhisperModel  # noqa: E402
 
 # ================= SETTINGS =================
 SAMPLE_RATE = 16000
-CHUNK_SECONDS = 0.1        # read the mic in 0.1-second pieces
-SILENCE_TO_STOP = 1.0      # stop after 1 second of silence
-MAX_SECONDS = 10           # never record longer than 10 seconds
-WAIT_FOR_SPEECH = 5        # give up if you don't start talking within 5 seconds
-NOISE_MULTIPLIER = 3       # speech must be 3x louder than room noise
+CHUNK_SECONDS = 0.1
+SILENCE_TO_STOP = 0.8
+MAX_SECONDS = 10
+WAIT_FOR_SPEECH = 5
+NOISE_MULTIPLIER = 3
 
 VOICE_INDEX = 0            # 0 = Microsoft David
 SPEECH_RATE = 175
 
+WAKE_VARIANTS = ["luffy", "luffi", "lufy", "lufi", "loofy", "luffie"]
+
 INITIAL_PROMPT = (
-    "Luffy assistant commands: open Chrome, close VS Code, open Notepad, "
+    "Oi Luffy! Luffy assistant commands: open Chrome, close VS Code, open Notepad, "
     "find my resume, find my project, RAM usage, CPU, GPU, battery, "
     "storage, add a task, show my tasks, open YouTube, search Google. "
     "AI terms: RAG, LLM, Gen AI, embeddings, Python, Ollama, Whisper."
@@ -41,15 +61,50 @@ def calibrate() -> float:
     return threshold
 
 
+def transcribe(model: WhisperModel, audio: np.ndarray) -> str:
+    start = time.perf_counter()
+    segments, _ = model.transcribe(
+        audio,
+        language="en",
+        beam_size=5,
+        vad_filter=True,
+        initial_prompt=INITIAL_PROMPT,
+    )
+    text = " ".join(segment.text.strip() for segment in segments).strip()
+    print(f"  [STT {time.perf_counter() - start:.1f}s]")
+    return text
+
+
+def _load_command_model():
+    """Try the GPU first. If anything goes wrong, fall back to the CPU."""
+    try:
+        model = WhisperModel("small", device="cuda", compute_type="int8_float16")
+        segments, _ = model.transcribe(np.zeros(SAMPLE_RATE, dtype=np.float32))
+        list(segments)   # a test run, to make sure the GPU really works
+        print("Whisper is running on the GPU!")
+        return model, True
+    except Exception as error:
+        print(f"GPU Whisper failed ({error}). Using the CPU instead.")
+        return WhisperModel("small", device="cpu", compute_type="int8"), False
+
+
 # ================= STARTUP =================
-print("Loading LUFFY's ears (Whisper)...")
-_whisper = WhisperModel("small", device="cpu", compute_type="int8")
+print("Loading LUFFY's ears (Whisper small)...")
+_whisper, _on_gpu = _load_command_model()
+
+if _on_gpu:
+    _wake_model = _whisper   # GPU is fast enough: one model for everything
+else:
+    print("Loading wake word listener (Whisper base.en on CPU)...")
+    _wake_model = WhisperModel("base.en", device="cpu", compute_type="int8")
+
 _threshold = calibrate()
 
 
-# ================= EARS (speech-to-text) =================
-def record_until_silence() -> np.ndarray:
-    pre_roll = deque(maxlen=3)   # keeps the last 0.3 sec before speech starts
+# ================= RECORDING =================
+def record_until_silence(wait_for_speech=WAIT_FOR_SPEECH) -> np.ndarray:
+    """Record until silence. wait_for_speech=None means wait forever for speech to start."""
+    pre_roll = deque(maxlen=5)   # keep 0.5 sec before speech starts
     chunks = []
     started = False
     waited = 0.0
@@ -68,7 +123,7 @@ def record_until_silence() -> np.ndarray:
                 if level > _threshold:
                     started = True
                     chunks.extend(pre_roll)
-                elif waited >= WAIT_FOR_SPEECH:
+                elif wait_for_speech is not None and waited >= wait_for_speech:
                     return np.array([], dtype=np.float32)
             else:
                 chunks.append(chunk)
@@ -84,21 +139,52 @@ def record_until_silence() -> np.ndarray:
     return np.concatenate(chunks)
 
 
+# ================= EARS: COMMAND =================
 def listen() -> str:
     print("Listening... speak now!")
     audio = record_until_silence()
     if audio.size == 0:
         return ""
-
     print("Understanding...")
-    segments, _ = _whisper.transcribe(
-        audio,
-        language="en",
-        beam_size=5,
-        vad_filter=True,
-        initial_prompt=INITIAL_PROMPT,
-    )
-    return " ".join(segment.text.strip() for segment in segments).strip()
+    return transcribe(_whisper, audio)
+
+
+# ================= EARS: WAKE WORD =================
+def text_after_wake_word(text: str) -> str:
+    lower = text.lower()
+    for variant in WAKE_VARIANTS:
+        position = lower.find(variant)
+        if position != -1:
+            rest = text[position + len(variant):]
+            return rest.strip(" ,.!?")
+    return ""
+
+
+def has_wake_word(text: str) -> bool:
+    lower = text.lower()
+    return any(variant in lower for variant in WAKE_VARIANTS)
+
+
+def wait_for_wake_word() -> str:
+    """Wait until 'Oi Luffy' is heard. Returns any command said in the same breath."""
+    print("Sleeping... say 'Oi Luffy' to wake me up.")
+    while True:
+        audio = record_until_silence(wait_for_speech=None)
+        if audio.size == 0:
+            continue
+
+        quick_text = transcribe(_wake_model, audio)
+        if not has_wake_word(quick_text):
+            if quick_text:
+                print(f"  (heard: {quick_text})")
+            continue
+
+        print("Wake word detected!")
+        if _wake_model is _whisper:
+            full_text = quick_text                  # same model, no need to transcribe again
+        else:
+            full_text = transcribe(_whisper, audio)
+        return text_after_wake_word(full_text)
 
 
 # ================= MOUTH (text-to-speech) =================
@@ -110,3 +196,34 @@ def speak(text: str):
     engine.say(text)
     engine.runAndWait()
     engine.stop()
+
+
+# ================= VOICE CONFIRMATION =================
+YES_WORDS = {"yes", "yeah", "yep", "yup", "sure", "ok", "okay", "confirm",
+             "aama", "ama", "seri", "sari", "haan"}
+NO_WORDS = {"no", "nope", "cancel", "stop", "don't", "dont",
+            "illa", "vendam", "venam", "venda"}
+
+
+def confirm_by_voice(question: str) -> bool:
+    """Ask a yes/no question by voice. If unclear after 2 tries, the answer is NO (safe)."""
+    for attempt in range(2):
+        print(f"[Safety check] {question} (say yes or no)")
+        speak(question + " Say yes or no.")
+
+        answer = listen().lower()
+        print(f"  (heard: {answer})")
+
+        for mark in [",", ".", "!", "?"]:
+            answer = answer.replace(mark, " ")
+        words = set(answer.split())
+
+        if words & NO_WORDS:
+            return False
+        if words & YES_WORDS:
+            return True
+
+        speak("Sorry captain, I didn't catch that.")
+
+    speak("I'm not sure, so I won't do it.")
+    return False
