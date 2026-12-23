@@ -1,8 +1,12 @@
 body {
   margin: 0;
   font-family: Inter, system-ui, sans-serif;
-  background: #2A4663;   /* a fake "desktop" colour, just for testing in the browser */
+  background: transparent;    /* see-through in Electron */
   color: #EEF2F8;
+}
+
+body.browser-preview {
+  background: #2A4663;        /* fake desktop colour, only in the browser */
 }
 
 .desktop {
@@ -34,8 +38,9 @@ body {
 
 .bubble-spot {
   position: absolute;
-  right: 40px;
-  bottom: 40px;
+  right: 22px;
+  bottom: 22px;
+  touch-action: none;
 }
 .debug {
   margin: 20px;

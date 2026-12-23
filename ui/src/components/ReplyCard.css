@@ -1,7 +1,7 @@
 .reply-card {
   position: absolute;
-  right: 136px;          /* 40px edge + 76px bubble + 20px gap */
-  bottom: 40px;
+    right: 114px;          /* 22px edge + 76px bubble + 16px gap */
+  bottom: 22px;
   width: 340px;
   box-sizing: border-box;
   padding: 16px 18px;
