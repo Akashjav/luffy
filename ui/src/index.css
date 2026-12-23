@@ -1,0 +1,48 @@
+body {
+  margin: 0;
+  font-family: Inter, system-ui, sans-serif;
+  background: #2A4663;   /* a fake "desktop" colour, just for testing in the browser */
+  color: #EEF2F8;
+}
+
+.desktop {
+  height: 100vh;
+  position: relative;
+  overflow: hidden;
+}
+
+.test-buttons {
+  display: flex;
+  gap: 8px;
+  padding: 20px;
+}
+
+.test-buttons button {
+  min-height: 44px;
+  padding: 0 16px;
+  border-radius: 10px;
+  border: 1px solid #2E4262;
+  background: #101D31;
+  color: #EEF2F8;
+  cursor: pointer;
+}
+
+.test-buttons button.active {
+  background: #F2B544;
+  color: #1A1405;
+}
+
+.bubble-spot {
+  position: absolute;
+  right: 40px;
+  bottom: 40px;
+}
+.debug {
+  margin: 20px;
+  padding: 16px 20px;
+  max-width: 640px;
+  border-radius: 12px;
+  background: #101D31;
+  line-height: 1.8;
+  font-size: 15px;
+}

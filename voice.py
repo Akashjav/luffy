@@ -117,8 +117,9 @@ except Exception as error:
 
 
 # ================= RECORDING =================
-def record_until_silence(wait_for_speech=WAIT_FOR_SPEECH) -> np.ndarray:
-    """Record until silence. wait_for_speech=None means wait forever for speech to start."""
+def record_until_silence(wait_for_speech=WAIT_FOR_SPEECH, interrupt=None) -> np.ndarray:
+    """Record until silence. wait_for_speech=None means wait forever for speech to start.
+    interrupt: optional function. If it returns True before speech starts, stop and return nothing."""
     pre_roll = deque(maxlen=5)   # keep 0.5 sec before speech starts
     chunks = []
     started = False
@@ -133,6 +134,8 @@ def record_until_silence(wait_for_speech=WAIT_FOR_SPEECH) -> np.ndarray:
             level = loudness(chunk)
 
             if not started:
+                if interrupt is not None and interrupt():
+                    return np.array([], dtype=np.float32)
                 pre_roll.append(chunk)
                 waited += CHUNK_SECONDS
                 if level > _threshold:
@@ -152,7 +155,6 @@ def record_until_silence(wait_for_speech=WAIT_FOR_SPEECH) -> np.ndarray:
                     break
 
     return np.concatenate(chunks)
-
 
 # ================= EARS: COMMAND =================
 def listen() -> str:
@@ -180,12 +182,15 @@ def has_wake_word(text: str) -> bool:
     return any(variant in lower for variant in WAKE_VARIANTS)
 
 
-def wait_for_wake_word() -> str:
-    """Wait until 'Oi Luffy' is heard. Returns any command said in the same breath."""
+def wait_for_wake_word(interrupt=None):
+    """Wait until 'Oi Luffy' is heard. Returns any command said in the same breath.
+    Returns None if interrupt() became True (for example, a typed message arrived)."""
     print("Sleeping... say 'Oi Luffy' to wake me up.")
     while True:
-        audio = record_until_silence(wait_for_speech=None)
+        audio = record_until_silence(wait_for_speech=None, interrupt=interrupt)
         if audio.size == 0:
+            if interrupt is not None and interrupt():
+                return None
             continue
 
         quick_text = transcribe(_wake_model, audio)
@@ -196,7 +201,7 @@ def wait_for_wake_word() -> str:
 
         print("Wake word detected!")
         if _wake_model is _whisper:
-            full_text = quick_text                  # same model, no need to transcribe again
+            full_text = quick_text
         else:
             full_text = transcribe(_whisper, audio)
         return text_after_wake_word(full_text)

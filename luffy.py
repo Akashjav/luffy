@@ -6,6 +6,7 @@ import ollama
 import tools
 from tools import TOOLS, AVAILABLE_TOOLS
 from memory import search_memories
+from events import emit, typed_queue
 
 MODEL = "qwen3.5:4b"
 MAX_TOOL_STEPS = 5
@@ -37,9 +38,14 @@ search_memories("warm up")
 # Now load Whisper. It uses the GPU memory that is left over.
 from voice import listen, speak, wait_for_wake_word, confirm_by_voice  # noqa: E402
 
-if MODE == "wake":
-    tools.confirm = confirm_by_voice   # use voice yes/no instead of typing
+def confirm_with_events(question: str) -> bool:
+    emit("status", state="asking")
+    emit("message", role="luffy", text=question)
+    return confirm_by_voice(question)
 
+
+if MODE == "wake":
+    tools.confirm = confirm_with_events   # voice yes/no, and tell the UI
 today = date.today()
 
 SYSTEM_PROMPT = f"""You are LUFFY, a helpful offline AI assistant on a laptop.
@@ -143,84 +149,105 @@ def chat(msgs: list):
 
 def luffy_says(text: str):
     print(f"LUFFY: {text}\n")
+    emit("message", role="luffy", text=text)
+    emit("status", state="speaking")
     speak(text)
 
 
 
 def get_user_input() -> str:
+    emit("status", state="sleeping")
+
+    if not typed_queue.empty():            # a typed message is already waiting
+        return typed_queue.get()
+
     if MODE == "keyboard":
         typed = input("You (press Enter to speak): ").strip()
-        return typed if typed else listen()
+        if typed:
+            return typed
+        emit("status", state="listening")
+        return listen()
 
-    command = wait_for_wake_word()
+    command = wait_for_wake_word(interrupt=lambda: not typed_queue.empty())
+    if command is None:                    # interrupted by a typed message
+        return typed_queue.get()
     if command:
         return command
     luffy_says("Yes captain?")
+    emit("status", state="listening")
     return listen()
 
 
-messages = [{"role": "system", "content": SYSTEM_PROMPT}]
+def run():
+    messages = [{"role": "system", "content": SYSTEM_PROMPT}]
 
 
-luffy_says("LUFFY is ready, captain!")
-print("Say 'oi Luffy' to wake me. Say 'bye' to exit.\n")
+    luffy_says("LUFFY is ready, captain!")
+    print("Say 'oi Luffy' to wake me. Say 'bye' to exit.\n")
 
-while True:
-    user_input = get_user_input()
-    if not user_input:
-        luffy_says("Sorry captain, I didn't catch that.")
-        continue
-    print(f"You said: {user_input}")
-    turn_start = time.perf_counter()
+    while True:
+        user_input = get_user_input()
+        if not user_input:
+            luffy_says("Sorry captain, I didn't catch that.")
+            continue
+        print(f"You said: {user_input}")
+        emit("message", role="user", text=user_input)
+        emit("status", state="thinking")
+        turn_start = time.perf_counter()
 
-    words = user_input.lower().replace(",", " ").replace(".", " ").replace("!", " ").replace("?", " ").split()
-    if words and words[-1] in EXIT_WORDS:
-        luffy_says("See you, captain!")
-        ollama.chat(model=MODEL, messages=[], keep_alive=0)   # unload the LLM, free the GPU
-        break
-
-
-    messages.append({"role": "user", "content": user_input})
-    user_index = len(messages) - 1
-    memory_context = get_memory_context(user_input)
-
-    response = chat(with_memories(messages, user_index, memory_context))
-
-        # ---------- AGENT LOOP ----------
-    steps = 0
-    fast_reply = None
-    while response.message.tool_calls and steps < MAX_TOOL_STEPS:
-        steps += 1
-        messages.append(response.message)
-        calls = response.message.tool_calls
-
-        for call in calls:
-            name = call.function.name
-            args = call.function.arguments
-            print(f"[Step {steps} | Tool: {name}  Arguments: {args}]")
-
-            if name not in AVAILABLE_TOOLS:
-                result = f"Tool '{name}' does not exist."
-            elif not is_grounded(name, args, user_input):
-                result = (f"BLOCKED: Akash did not ask for '{args}'. Do not substitute a "
-                          f"different app or website. Tell Akash that what he asked for is not available.")
-            else:
-                result = AVAILABLE_TOOLS[name](**args)
-            print(f"[Result: {result}]")
-
-            messages.append({"role": "tool", "content": result, "tool_name": name})
-
-        # FAST REPLY: one simple tool, first step, not blocked → speak the result directly
-        if (FAST_REPLIES and steps == 1 and len(calls) == 1
-                and calls[0].function.name in FAST_REPLY_TOOLS
-                and not result.startswith("BLOCKED")):
-            fast_reply = result
-            print("  [Fast reply: skipped the 2nd LLM call]")
+        words = user_input.lower().replace(",", " ").replace(".", " ").replace("!", " ").replace("?", " ").split()
+        if words and words[-1] in EXIT_WORDS:
+            luffy_says("See you, captain!")
+            ollama.chat(model=MODEL, messages=[], keep_alive=0)   # unload the LLM, free the GPU
             break
+
+
+        messages.append({"role": "user", "content": user_input})
+        user_index = len(messages) - 1
+        memory_context = get_memory_context(user_input)
 
         response = chat(with_memories(messages, user_index, memory_context))
 
-    reply = fast_reply if fast_reply else response.message.content
-    messages.append({"role": "assistant", "content": reply})
-    print(f"  [Total thinking {time.perf_counter() - turn_start:.1f}s]")
-    luffy_says(reply)
+            # ---------- AGENT LOOP ----------
+        steps = 0
+        fast_reply = None
+        while response.message.tool_calls and steps < MAX_TOOL_STEPS:
+            steps += 1
+            messages.append(response.message)
+            calls = response.message.tool_calls
+
+            for call in calls:
+                name = call.function.name
+                args = call.function.arguments
+                print(f"[Step {steps} | Tool: {name}  Arguments: {args}]")
+                emit("message", role="tool", text=f"{name}({args})")
+
+                if name not in AVAILABLE_TOOLS:
+                    result = f"Tool '{name}' does not exist."
+                elif not is_grounded(name, args, user_input):
+                    result = (f"BLOCKED: Akash did not ask for '{args}'. Do not substitute a "
+                            f"different app or website. Tell Akash that what he asked for is not available.")
+                else:
+                    result = AVAILABLE_TOOLS[name](**args)
+                print(f"[Result: {result}]")
+
+                messages.append({"role": "tool", "content": result, "tool_name": name})
+
+            # FAST REPLY: one simple tool, first step, not blocked → speak the result directly
+            if (FAST_REPLIES and steps == 1 and len(calls) == 1
+                    and calls[0].function.name in FAST_REPLY_TOOLS
+                    and not result.startswith("BLOCKED")):
+                fast_reply = result
+                print("  [Fast reply: skipped the 2nd LLM call]")
+                break
+
+            response = chat(with_memories(messages, user_index, memory_context))
+
+        reply = fast_reply if fast_reply else response.message.content
+        messages.append({"role": "assistant", "content": reply})
+        print(f"  [Total thinking {time.perf_counter() - turn_start:.1f}s]")
+        luffy_says(reply)
+
+
+if __name__ == "__main__":
+    run()
