@@ -1,6 +1,11 @@
 ollama
 psutil
-faster-whisper
-sounddevice
 numpy
+sounddevice
+faster-whisper
 pyttsx3
+piper-tts
+fastapi
+uvicorn[standard]
+nvidia-cublas-cu12
+nvidia-cudnn-cu12==9.*
