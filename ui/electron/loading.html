@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>LUFFY is starting</title>
+    <style>
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+        background: transparent;
+        overflow: hidden;
+      }
+      .dot {
+        position: absolute;
+        right: 22px;
+        bottom: 22px;
+        width: 76px;
+        height: 76px;
+        border-radius: 50%;
+        background: #101d31;
+        box-shadow:
+          0 0 0 4px #3a4c68,
+          0 4px 12px rgba(0, 0, 0, 0.35);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        color: #c3d0e2;
+        font:
+          600 11px system-ui,
+          sans-serif;
+        animation: pulse 1.4s ease-in-out infinite;
+      }
+      @keyframes pulse {
+        50% {
+          opacity: 0.55;
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .dot {
+          animation: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="dot" role="status">Loading</div>
+  </body>
+</html>

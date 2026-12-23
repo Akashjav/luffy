@@ -24,6 +24,7 @@ export default function Bubble({ state = "sleeping", muted = false, onClick }) {
       <img
         className="bubble-compass"
         aria-hidden="true"
+        draggable={false}
         src={denDenMushi}
         alt=""
         width="58"

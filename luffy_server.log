@@ -1,0 +1,163 @@
+Warming up LUFFY's brain (LLM gets the GPU first)...
+Loading LUFFY's ears (Whisper small)...
+Whisper is running on the GPU!
+Calibrating mic... stay quiet for 1 second.
+Room noise: 0.0049  |  Speech threshold: 0.0146
+Loading LUFFY's voice (Piper)...
+Neural voice ready: en_US-ryan-medium
+INFO:     Started server process [26704]
+INFO:     Waiting for application startup.
+LUFFY: LUFFY is ready, captain!
+
+  [event] message: {'role': 'luffy', 'text': 'LUFFY is ready, captain!'}
+  [event] status: {'state': 'speaking'}
+INFO:     Application startup complete.
+INFO:     Uvicorn running on http://127.0.0.1:8765 (Press CTRL+C to quit)
+INFO:     127.0.0.1:51254 - "GET /status HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51255 - "GET / HTTP/1.1" 304 Not Modified
+INFO:     127.0.0.1:51255 - "GET /assets/index-DrIDkaMn.js HTTP/1.1" 304 Not Modified
+INFO:     127.0.0.1:51256 - "GET /assets/index-CMyeNMHX.css HTTP/1.1" 304 Not Modified
+INFO:     127.0.0.1:51256 - "GET /assets/den-den-mushi-DPwWNDHQ.png HTTP/1.1" 304 Not Modified
+INFO:     127.0.0.1:51257 - "WebSocket /ws" [accepted]
+INFO:     connection open
+Say 'oi Luffy' to wake me. Say 'bye' to exit.
+
+  [event] status: {'state': 'sleeping'}
+Sleeping... say 'Oi Luffy' to wake me up.
+INFO:     127.0.0.1:51258 - "WebSocket /ws" [accepted]
+INFO:     connection open
+  [STT 0.6s]
+Wake word detected!
+You said: what time is it
+  [event] message: {'role': 'user', 'text': 'what time is it'}
+  [event] status: {'state': 'thinking'}
+  [Memory 0.0s]
+[Memory used: Akash's birthday is on 5 June 2005. (0.58)]
+  [LLM 1.6s]
+[Step 1 | Tool: get_datetime  Arguments: {}]
+  [event] message: {'role': 'tool', 'text': 'get_datetime({})'}
+[Result: It is 04:14 PM on Wednesday, 23 December 2026.]
+  [Fast reply: skipped the 2nd LLM call]
+  [Total thinking 1.6s]
+LUFFY: It is 04:14 PM on Wednesday, 23 December 2026.
+
+  [event] message: {'role': 'luffy', 'text': 'It is 04:14 PM on Wednesday, 23 December 2026.'}
+  [event] status: {'state': 'speaking'}
+  [event] status: {'state': 'sleeping'}
+Sleeping... say 'Oi Luffy' to wake me up.
+  [STT 0.5s]
+Wake word detected!
+You said: can you tell me a joke
+  [event] message: {'role': 'user', 'text': 'can you tell me a joke'}
+  [event] status: {'state': 'thinking'}
+  [Memory 0.0s]
+  [LLM 0.6s]
+  [Total thinking 0.7s]
+LUFFY: Why don't scientists trust atoms? Because they make up everything!
+
+  [event] message: {'role': 'luffy', 'text': "Why don't scientists trust atoms? Because they make up everything!"}
+  [event] status: {'state': 'speaking'}
+  [event] status: {'state': 'sleeping'}
+Sleeping... say 'Oi Luffy' to wake me up.
+  [STT 0.0s]
+  [STT 0.4s]
+Wake word detected!
+You said: can you quit yourself
+  [event] message: {'role': 'user', 'text': 'can you quit yourself'}
+  [event] status: {'state': 'thinking'}
+  [Memory 0.0s]
+  [LLM 0.7s]
+  [Total thinking 0.7s]
+LUFFY: I can't quit myself—I'm here to help Akash whenever he needs! Just let me know what you'd like to do.
+
+  [event] message: {'role': 'luffy', 'text': "I can't quit myself—I'm here to help Akash whenever he needs! Just let me know what you'd like to do."}
+  [event] status: {'state': 'speaking'}
+  [event] status: {'state': 'sleeping'}
+Sleeping... say 'Oi Luffy' to wake me up.
+  [STT 0.5s]
+Wake word detected!
+You said: call me captain okay
+  [event] message: {'role': 'user', 'text': 'call me captain okay'}
+  [event] status: {'state': 'thinking'}
+  [Memory 0.0s]
+  [LLM 0.9s]
+[Step 1 | Tool: remember_fact  Arguments: {'fact': 'Akash prefers to be called "captain".'}]
+  [event] message: {'role': 'tool', 'text': 'remember_fact({\'fact\': \'Akash prefers to be called "captain".\'})'}
+[Result: Saved memory 8: Akash prefers to be called "captain".]
+  [LLM 0.4s]
+  [Total thinking 1.3s]
+LUFFY: Got it, captain! Anything I can do for you?
+
+  [event] message: {'role': 'luffy', 'text': 'Got it, captain! Anything I can do for you?'}
+  [event] status: {'state': 'speaking'}
+  [event] status: {'state': 'sleeping'}
+Sleeping... say 'Oi Luffy' to wake me up.
+  [STT 0.6s]
+Wake word detected!
+You said: can I tell me can't
+  [event] message: {'role': 'user', 'text': "can I tell me can't"}
+  [event] status: {'state': 'thinking'}
+  [Memory 0.0s]
+  [LLM 0.3s]
+  [Total thinking 0.4s]
+LUFFY: Sure, captain! What would you like to do?
+
+  [event] message: {'role': 'luffy', 'text': 'Sure, captain! What would you like to do?'}
+  [event] status: {'state': 'speaking'}
+  [event] status: {'state': 'sleeping'}
+Sleeping... say 'Oi Luffy' to wake me up.
+  [STT 0.4s]
+Wake word detected!
+LUFFY: Yes captain?
+
+  [event] message: {'role': 'luffy', 'text': 'Yes captain?'}
+  [event] status: {'state': 'speaking'}
+  [event] status: {'state': 'listening'}
+Listening... speak now!
+Understanding...
+  [STT 0.4s]
+You said: Any joke, sultaa?
+  [event] message: {'role': 'user', 'text': 'Any joke, sultaa?'}
+  [event] status: {'state': 'thinking'}
+  [Memory 0.0s]
+  [LLM 0.4s]
+  [Total thinking 0.4s]
+LUFFY: What do you call a fake noodle? An impasta!
+
+  [event] message: {'role': 'luffy', 'text': 'What do you call a fake noodle? An impasta!'}
+  [event] status: {'state': 'speaking'}
+  [event] status: {'state': 'sleeping'}
+Sleeping... say 'Oi Luffy' to wake me up.
+  [STT 0.3s]
+Wake word detected!
+LUFFY: Yes captain?
+
+  [event] message: {'role': 'luffy', 'text': 'Yes captain?'}
+  [event] status: {'state': 'speaking'}
+  [event] status: {'state': 'listening'}
+Listening... speak now!
+LUFFY: Sorry captain, I didn't catch that.
+
+  [event] message: {'role': 'luffy', 'text': "Sorry captain, I didn't catch that."}
+  [event] status: {'state': 'speaking'}
+  [event] status: {'state': 'sleeping'}
+Sleeping... say 'Oi Luffy' to wake me up.
+  [STT 0.4s]
+Wake word detected!
+You said: YouTube open manna
+  [event] message: {'role': 'user', 'text': 'YouTube open manna'}
+  [event] status: {'state': 'thinking'}
+  [Memory 0.0s]
+  [LLM 0.8s]
+[Step 1 | Tool: open_website  Arguments: {'site': 'youtube', 'search': ''}]
+  [event] message: {'role': 'tool', 'text': "open_website({'site': 'youtube', 'search': ''})"}
+[Result: Opened youtube.]
+  [Fast reply: skipped the 2nd LLM call]
+  [Total thinking 1.0s]
+LUFFY: Opened youtube.
+
+  [event] message: {'role': 'luffy', 'text': 'Opened youtube.'}
+  [event] status: {'state': 'speaking'}
+  [event] status: {'state': 'sleeping'}
+Sleeping... say 'Oi Luffy' to wake me up.
+  [event] muted: {'value': True}

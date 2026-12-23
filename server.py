@@ -3,15 +3,20 @@ import json
 import queue
 import threading
 from contextlib import asynccontextmanager
+from pathlib import Path
 
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect
+from fastapi.staticfiles import StaticFiles
 
 import luffy                       # loads LUFFY's brain, ears and voice
 from events import emit, event_queue, muted, typed_queue
 
 clients = set()                    # every UI that is connected right now
 last_status = {"type": "status", "state": "sleeping"}
-ALLOWED_ORIGINS = {"http://localhost:5173", "http://127.0.0.1:5173"}   # LUFFY's own UI only
+ALLOWED_ORIGINS = {
+    "http://localhost:5173", "http://127.0.0.1:5173",   # Vite (development)
+    "http://localhost:8765", "http://127.0.0.1:8765",   # built UI served by this server
+}
 
 
 async def broadcast_events():
@@ -47,7 +52,7 @@ async def lifespan(app):
 app = FastAPI(title="LUFFY server", lifespan=lifespan)
 
 
-@app.get("/")
+@app.get("/status")
 def home():
     return {"name": "LUFFY", "status": "running", "connected_uis": len(clients)}
 
@@ -84,3 +89,8 @@ async def websocket_endpoint(ws: WebSocket):
                 emit("muted", value=muted.is_set())
     except WebSocketDisconnect:
         clients.discard(ws)
+
+# Serve the built React UI (ui/dist) at http://127.0.0.1:8765/
+UI_DIST = Path(__file__).parent / "ui" / "dist"
+if UI_DIST.exists():
+    app.mount("/", StaticFiles(directory=UI_DIST, html=True), name="ui")

@@ -53,3 +53,9 @@
   align-items: center;
   justify-content: center;
 }
+/* The bubble's picture must never be dragged, selected or clicked by itself */
+.bubble img {
+  -webkit-user-drag: none;   /* no ghost picture while dragging */
+  user-select: none;         /* can't be highlighted like text */
+  pointer-events: none;      /* clicks go to the bubble button, not the picture */
+}
