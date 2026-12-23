@@ -152,10 +152,16 @@ ipcMain.on("drag-start", () => {
 ipcMain.on("drag-end", stopDrag);
 
 // Right-click menu
-ipcMain.on("show-menu", () => {
+ipcMain.on("show-menu", (_event, isMuted) => {
   if (!win) return;
   Menu.buildFromTemplate([
     { label: "Open LUFFY", click: () => win.webContents.send("menu-open") },
+    {
+      label: "Mute microphone",
+      type: "checkbox",
+      checked: !!isMuted,
+      click: () => win.webContents.send("menu-toggle-mute"),
+    },
     { type: "separator" },
     { label: "Quit LUFFY", click: () => app.quit() },
   ]).popup({ window: win });

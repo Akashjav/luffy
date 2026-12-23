@@ -6,6 +6,7 @@ export default function useLuffy() {
   const [status, setStatus] = useState("sleeping");
   const [messages, setMessages] = useState([]);
   const [connected, setConnected] = useState(false);
+  const [muted, setMuted] = useState(false);
   const wsRef = useRef(null);
 
   useEffect(() => {
@@ -21,6 +22,7 @@ export default function useLuffy() {
       ws.onmessage = (e) => {
         const event = JSON.parse(e.data);
         if (event.type === "status") setStatus(event.state);
+        if (event.type === "muted") setMuted(!!event.value);
         if (event.type === "message") {
           setMessages((prev) => [...prev.slice(-49), event]); // keep the last 50
         }
@@ -41,13 +43,22 @@ export default function useLuffy() {
     };
   }, []);
 
-  // Send a typed message to LUFFY. Returns true if it was sent.
-  const sendText = useCallback((text) => {
+  // Send any message to the server. Returns true if it was sent.
+  const send = useCallback((obj) => {
     const ws = wsRef.current;
     if (!ws || ws.readyState !== WebSocket.OPEN) return false;
-    ws.send(JSON.stringify({ type: "user_text", text }));
+    ws.send(JSON.stringify(obj));
     return true;
   }, []);
 
-  return { status, messages, connected, sendText };
+  const sendText = useCallback(
+    (text) => send({ type: "user_text", text }),
+    [send],
+  );
+  const toggleMute = useCallback(
+    () => send({ type: "set_muted", muted: !muted }),
+    [send, muted],
+  );
+
+  return { status, messages, connected, sendText, muted, toggleMute };
 }

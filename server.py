@@ -7,7 +7,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect
 
 import luffy                       # loads LUFFY's brain, ears and voice
-from events import event_queue, typed_queue
+from events import emit, event_queue, muted, typed_queue
 
 clients = set()                    # every UI that is connected right now
 last_status = {"type": "status", "state": "sleeping"}
@@ -62,6 +62,7 @@ async def websocket_endpoint(ws: WebSocket):
     await ws.accept()
     clients.add(ws)
     await ws.send_json(last_status)     # tell the new UI LUFFY's current state
+    await ws.send_json({"type": "muted", "value": muted.is_set()})
 
     try:
         while True:
@@ -75,5 +76,11 @@ async def websocket_endpoint(ws: WebSocket):
                 text = str(data.get("text", "")).strip()[:500]   # max 500 characters
                 if text:
                     typed_queue.put(text)
+            elif data.get("type") == "set_muted":
+                if data.get("muted"):
+                    muted.set()
+                else:
+                    muted.clear()
+                emit("muted", value=muted.is_set())
     except WebSocketDisconnect:
         clients.discard(ws)

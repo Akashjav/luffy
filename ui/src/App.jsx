@@ -7,7 +7,8 @@ import useLuffy from "./useLuffy";
 const DRAG_THRESHOLD = 5; // pixels. Less than this = a click, more = a drag
 
 export default function App() {
-  const { status, messages, connected, sendText } = useLuffy();
+  const { status, messages, connected, sendText, muted, toggleMute } =
+    useLuffy();
   const [showCard, setShowCard] = useState(false);
   const [panelOpen, setPanelOpen] = useState(false);
   const drag = useRef(null);
@@ -63,6 +64,11 @@ export default function App() {
     return window.luffyApp.onMenuOpen(() => setPanelOpen(true));
   }, []);
 
+  // "Mute microphone" chosen in the right-click menu
+  useEffect(() => {
+    if (!window.luffyApp?.onToggleMute) return;
+    return window.luffyApp.onToggleMute(() => toggleMute());
+  }, [toggleMute]);
   // In a normal browser (not Electron), show a fake desktop colour for testing
   useEffect(() => {
     if (!window.luffyApp) document.body.classList.add("browser-preview");
@@ -102,7 +108,7 @@ export default function App() {
 
   function onRightClick(e) {
     e.preventDefault();
-    window.luffyApp?.showMenu();
+    window.luffyApp?.showMenu(muted);
   }
 
   return (
@@ -127,7 +133,7 @@ export default function App() {
         onLostPointerCapture={() => finishPointer(false)}
         onContextMenu={onRightClick}
       >
-        <Bubble state={status} onClick={onBubbleKeyClick} />
+        <Bubble state={status} muted={muted} onClick={onBubbleKeyClick} />
       </div>
     </div>
   );

@@ -1,10 +1,12 @@
 import queue
+import threading
 import time
 
 DEBUG_EVENTS = True   # print every event in the terminal (for testing)
 
-event_queue = queue.Queue()
-typed_queue = queue.Queue()   # messages typed in the UI, waiting for LUFFY
+event_queue = queue.Queue()   # LUFFY → UI
+typed_queue = queue.Queue()   # UI → LUFFY (typed messages)
+muted = threading.Event()     # set = microphone OFF
 
 
 def emit(event_type: str, **data):

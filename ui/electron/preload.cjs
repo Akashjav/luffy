@@ -13,7 +13,8 @@ contextBridge.exposeInMainWorld("luffyApp", {
   setClickThrough: (through) => ipcRenderer.send("set-clickthrough", through),
   dragStart: () => ipcRenderer.send("drag-start"),
   dragEnd: () => ipcRenderer.send("drag-end"),
-  showMenu: () => ipcRenderer.send("show-menu"),
+  showMenu: (muted) => ipcRenderer.send("show-menu", !!muted),
+  onToggleMute: (callback) => listen("menu-toggle-mute", callback),
   onBlur: (callback) => listen("window-blur", callback),
   onMenuOpen: (callback) => listen("menu-open", callback),
 });

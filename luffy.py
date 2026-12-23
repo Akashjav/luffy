@@ -6,7 +6,7 @@ import ollama
 import tools
 from tools import TOOLS, AVAILABLE_TOOLS
 from memory import search_memories
-from events import emit, typed_queue
+from events import emit, typed_queue, muted
 
 MODEL = "qwen3.5:4b"
 MAX_TOOL_STEPS = 5
@@ -158,9 +158,6 @@ def luffy_says(text: str):
 def get_user_input() -> str:
     emit("status", state="sleeping")
 
-    if not typed_queue.empty():            # a typed message is already waiting
-        return typed_queue.get()
-
     if MODE == "keyboard":
         typed = input("You (press Enter to speak): ").strip()
         if typed:
@@ -168,14 +165,24 @@ def get_user_input() -> str:
         emit("status", state="listening")
         return listen()
 
-    command = wait_for_wake_word(interrupt=lambda: not typed_queue.empty())
-    if command is None:                    # interrupted by a typed message
-        return typed_queue.get()
-    if command:
-        return command
-    luffy_says("Yes captain?")
-    emit("status", state="listening")
-    return listen()
+    while True:
+        if not typed_queue.empty():            # a typed message is waiting
+            return typed_queue.get()
+
+        if muted.is_set():                     # mic is OFF: only typed messages
+            time.sleep(0.2)
+            continue
+
+        command = wait_for_wake_word(
+            interrupt=lambda: not typed_queue.empty() or muted.is_set()
+        )
+        if command is None:                    # typed message or mute → check again
+            continue
+        if command:
+            return command
+        luffy_says("Yes captain?")
+        emit("status", state="listening")
+        return listen()
 
 
 def run():
